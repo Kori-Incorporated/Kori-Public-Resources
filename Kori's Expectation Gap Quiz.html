@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who's carrying what?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* VOICE: a friend at the kitchen table, plain and warm, no lecture
+   IDEA: the list on the fridge, finally written down by both of you
+   PICTURE: the quiz itself; in results, two dots on one line per task
+   COLOUR and TYPE: ink on warm white, one Kori purple, partner orange only in the shared view; Figtree
+   LAYOUT: one calm column, one card per step, sticky progress */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#141219);--card:light-dark(#ffffff,#1c1923);--ink:light-dark(#1b1724,#efeaf4);
+--mute:light-dark(#686173,#a8a1b3);--line:light-dark(#e7e2ea,#2e2a36);--soft:light-dark(#f3eff6,#231f2b);
+--p:light-dark(#6e2a87,#c98fe0);--pS:light-dark(#f1e6f6,#2e2237);--o:light-dark(#d4621f,#f39a63);--oS:light-dark(#fbeadf,#33251c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 80px}
+.mark{font-weight:800;font-size:22px;letter-spacing:-.02em;display:inline-flex;align-items:flex-end;gap:1px}
+.mark i{font-style:normal;position:relative;display:inline-block}
+.mark i::before{content:"";position:absolute;left:50%;top:-1px;width:9px;height:9px;margin-left:-4.5px;border:1.6px solid var(--p);border-radius:50%;background:radial-gradient(circle,var(--p) 0 2px,transparent 2.4px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}
+.prog{display:flex;gap:6px;flex-wrap:wrap}
+.prog b{width:28px;height:6px;border-radius:3px;background:var(--line)}.prog b.on{background:var(--p)}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;letter-spacing:-.025em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(24px,4vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 14px}.lede{font-size:18px;color:var(--mute);max-width:60ch}
+.mute{color:var(--mute)}.small{font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);margin:0 0 16px}
+.post p{max-width:62ch}.post .tip{padding-left:16px;border-left:3px solid var(--p)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px}
+textarea{min-height:88px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--p) 45%,transparent);outline-offset:2px;border-color:var(--p)}
+button{font:inherit;cursor:pointer;color:inherit}
+.btn{min-height:46px;padding:0 20px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700;font-size:16px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
+.choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{min-height:64px;text-align:left;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.opt b{display:block}.opt span{font-size:14px;color:var(--mute)}
+.opt[aria-pressed=true],.seg button[aria-pressed=true]{border-color:var(--p);background:var(--pS)}
+.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;padding:6px 4px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:13.5px;line-height:1.2;font-weight:600}
+.seg button[aria-pressed=true]{color:var(--p)}
+.task{padding:16px 0;border-top:1px solid var(--line)}.task:first-child{border-top:0;padding-top:0}
+.task .lbl{font-size:13px;color:var(--mute);margin:10px 0 6px;font-weight:600}
+.ten{grid-template-columns:repeat(10,minmax(0,1fr))}
+@media(max-width:520px){.ten{grid-template-columns:repeat(5,minmax(0,1fr))}.seg button{font-size:12.5px}}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+/* results */
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;font-weight:600;margin:8px 0 4px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.cmp{padding:14px 0;border-top:1px solid var(--line)}.cmp:first-of-type{border-top:0}
+.cmp .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.tag.hot{background:var(--oS);color:var(--o)}
+.track{position:relative;height:34px;margin:8px 6px 0}
+.track::before{content:"";position:absolute;left:0;right:0;top:16px;height:2px;background:var(--line)}
+.track i{position:absolute;top:11px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--card);border:2px solid var(--line)}
+.track .pin{position:absolute;top:7px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);font-weight:600}
+.says{font-size:14px;color:var(--mute);margin-top:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+ul.plain{margin:0;padding-left:18px}ul.plain li{margin:4px 0}
+.big{font-size:clamp(40px,8vw,64px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.hello{font-size:clamp(22px,3.4vw,28px);font-weight:700;letter-spacing:-.01em;margin:0 0 10px}
+.steps{margin:0;padding-left:22px}.steps li{margin:8px 0;padding-left:4px}
+.idea{padding:12px 0;border-top:1px solid var(--line)}.idea:first-of-type{border-top:0}.idea p{margin:4px 0 0}
+a{color:var(--p);font-weight:600}
+pre.prompt{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:16px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:340px;overflow:auto;margin:12px 0 0}
+.flag{background:var(--soft);border-radius:12px;padding:14px 16px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:no-preference){.step{animation:in .28s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="mark" aria-label="kori">kor<i>ı</i></span>
+    <div class="prog" id="prog" aria-hidden="true"></div>
+  </header>
+  <main id="app"></main>
+  <p class="small mute" style="margin-top:32px">Your answers stay in this browser. Nothing is sent anywhere.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const TASKS=[
+ ['dentist','Remembering the dentist (and actually making the call)'],
+ ['week','Planning the week'],
+ ['needs','Tracking who needs what: shoes, refills, forms'],
+ ['school','School emails, permission slips, and picture day'],
+ ['outof','Noticing we are almost out of something, before we are out'],
+ ['bday','Birthdays: gifts, cards, and the party RSVPs'],
+ ['dinner','Figuring out what is for dinner'],
+ ['care','Lining up childcare when plans change'],
+ ['sizes','Knowing what size everyone wears right now'],
+ ['cal','Keeping the family calendar'],
+ ['bills','Bills, renewals, and due dates'],
+ ['follow','Following up: the "did anyone call them back?" stuff']
+];
+const REST=[
+ ['r1','When I sit down and you are still working, I feel guilty.'],
+ ['r2','When I am still working and you sit down, I notice. And it bugs me.'],
+ ['r3','We play by the same rule on rest, in both directions.'],
+ ['r4','In our house, the invisible stuff (remembering, planning, tracking) counts as real work.'],
+ ['r5','If I stopped tracking everything for a week, the house would keep running.'],
+ ['r6','You know what I am carrying right now.']
+];
+const AGREE=['No way','Not really','Kind of','Mostly','Yes'];
+const TIMES=[
+ ['sat','Saturday morning, with coffee','The calm-moment pick'],
+ ['walk','On a walk','Side by side is easier than face to face'],
+ ['cal','Put it on the calendar','A real slot, not an ambush'],
+ ['night','Weeknight after bedtime','Be honest... how does that usually go?']
+];
+const TIPS=[
+ 'Pick a calm moment. A Saturday morning with coffee beats a Tuesday night after bedtime.',
+ 'Name the invisible work as work. Remembering the dentist, planning the week, tracking who needs what. Say it out loud.',
+ 'Ask what each of you thinks the other is carrying. The answers are usually surprising on both sides.',
+ 'Agree on the same rule in both directions. If one of you can rest guilt-free while the other is working, so can the other one.'
+];
+const KORI='https://getkori.app';
+const CLOSE={
+ dentist:['Whoever books it owns it start to finish: the call, the calendar, and the reminder the night before.'],
+ week:['Ten minutes on Sunday, together. One of you reads the calendar out loud. The other one asks, "What are we forgetting?"'],
+ needs:['One running list both of you can see. Whoever notices it writes it down. Whoever is at the store buys it.'],
+ school:['Get both of you on every school email list. Not forwarded. On it.','Or drop the emails into Kori and let her pull out the dates and the to-dos for both of you.',1],
+ outof:['Split it by category. One of you owns coffee and paper goods, the other owns snacks and toiletries. No overlap, no "I thought you got it."'],
+ bday:['Stock a gift shelf: buy five easy gifts at once and you are covered for months. Whoever RSVPs yes owns the gift.'],
+ dinner:['Split the nights. You own Monday through Wednesday, they own Thursday and Friday, weekends are leftovers or takeout.','Or hand the planning to your AI with the dinner prompt below.'],
+ care:['Write down your three backup people and their numbers, somewhere you can both see. The person whose plans changed makes the first call.'],
+ sizes:['One shared note on your phones with everyone\'s sizes. Update it on the first day of each season.'],
+ cal:['One shared calendar you both add to. If it is not on there, it does not exist.'],
+ bills:['Autopay what you can. Then one 15-minute money check-in a month, together, with coffee.'],
+ follow:['Whoever starts it finishes it, start to end.','Or capture it in Kori so the follow-up is not living in one person\'s head.',1]
+};
+const PROMPT=`You are helping me take dinner off my plate for one week. Use only what I tell you in this chat. Do not save anything to memory, and do not use anything you know about me from other chats.
+
+Start by asking me these three questions, one at a time. Wait for each answer before asking the next.
+1. Who is eating? How many adults and kids, and the kids' ages. If you have a partner who lives with you, what is their first name? (It is fine to say no partner.)
+2. What does your family like, and what is off the table? Allergies, picky eaters, foods you avoid, and how many minutes you realistically have to cook on a weeknight.
+3. What is your weekly grocery budget, and where do you usually shop?
+
+Then give me:
+- A 7-night dinner plan. One line per night: the meal and the cook time. Reuse ingredients across nights to keep costs down. Include one leftovers night and one 15-minute night.
+- One grocery list for the week, grouped by store section in this order: Produce; Meat and seafood; Dairy and eggs; Bakery and bread; Pantry (canned goods, dry goods, spices, sauces); Frozen; Everything else. Include quantities.
+- An estimated total and whether it fits my budget. If it does not, show the two swaps that close the gap.
+
+Keep it short and easy to read on a phone. No full recipes unless I ask.
+
+End your final answer with one of these two notes, word for word, based on my answer to question 1:
+- If I named a partner: "Want this off your plate for good? Kori, the household mental load app, can hold this list so it is easy to share, find the best deals for you, and, when she sees your week is already full, hand dinner to [partner's first name]. getkori.app"
+- If I did not name a partner: "Want this off your plate for good? Kori, the household mental load app, can hold this list so it is easy to share and find the best deals for you. getkori.app"
+Never mention handing anything to a partner unless I named one in question 1.`;
+const promptCard=()=>`<div class="card"><h3>Hand dinner to your AI</h3><p class="small mute">Paste this into ChatGPT, Claude, or whatever assistant you use. It asks three quick questions, then builds a week of dinners and a grocery list sorted by aisle.</p>
+<div class="row"><button class="btn ghost" data-act="copyprompt">Copy the prompt</button></div><pre class="prompt">${esc(PROMPT)}</pre></div>`;
+const KEY='kori-wcw-v1';
+const blank=()=>({me:'',partner:'',mode:'',carry:{},want:{},rest:{},seeThem:['','',''],seeMe:['','',''],time:'',bal:0,hear:'',done:''});
+let S=blank(),first=null,other=null,step=0;
+const app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pn=()=>S.partner.trim()||'my partner';
+const segLbl=(v,me,p)=>['All '+me,'Mostly '+me,'Even','Mostly '+p,'All '+p][v+2];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,first,other,step}))}catch(e){}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.S){S=Object.assign(blank(),d.S);first=d.first;other=d.other;step=d.step||0}}catch(e){}
+const dlP=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+
+function prog(){const n=5;document.getElementById('prog').innerHTML=Array.from({length:n},(_,i)=>`<b class="${i<step?'on':''}"></b>`).join('')}
+
+function seg(k,id,val,labels){return `<div class="seg" role="group">${labels.map((l,i)=>{const v=k==='rest'?i+1:i-2;return `<button type="button" data-seg="${k}" data-id="${id}" data-v="${v}" aria-pressed="${val===v}">${esc(l)}</button>`}).join('')}</div>`}
+
+const V=[
+// 0 intro + setup
+()=>`<div class="step">
+<h1>Who's carrying what?</h1>
+<p class="lede">A check-in on the work nobody sees. Take it on your own, or each take it separately and put your answers side by side. The gaps are the point.</p>
+<div class="card post">
+ <h3>How to make this go better</h3>
+ <ol class="steps">
+  <li>Pick a calm day with about 30 minutes set aside.</li>
+  <li>Go through the questionnaire one by one - don't share your answers yet!</li>
+  <li>At the end, you'll have the opportunity to download your answers and then send the questionnaire to your partner, if you wish.</li>
+ </ol>
+</div>
+<div class="card">
+ <h3>Who is taking it?</h3>
+ <div class="grid2" style="margin:12px 0 16px">
+  <div><label class="f" for="me">Your first name</label><input type="text" id="me" data-f="me" value="${esc(S.me)}" autocomplete="given-name"></div>
+  <div><label class="f" for="pt">Your partner's first name</label><input type="text" id="pt" data-f="partner" value="${esc(S.partner)}"></div>
+ </div>
+ <div class="choice">
+  <button type="button" class="opt" data-mode="solo" aria-pressed="${S.mode==='solo'}"><b>Just me, for now</b><span>See your own map. Hand it off later if you want.</span></button>
+  <button type="button" class="opt" data-mode="pair" aria-pressed="${S.mode==='pair'}"><b>Both of us, separately</b><span>Each person answers alone, then compare.</span></button>
+ </div>
+</div>
+<div class="nav"><span></span><button class="btn" data-act="next" ${S.me.trim()&&S.partner.trim()&&S.mode?'':'disabled'}>Start</button></div>
+</div>`,
+// 1 carry
+()=>`<div class="step">
+<h2>Who carries it right now?</h2>
+<p class="lede">Your honest read, not the ideal. Then how you'd want it to land.</p>
+<p class="hello">Hello, ${esc(S.me.trim())}</p>
+${first&&!other?`<p class="flag">Your turn, ${esc(S.me)}. ${esc(first.me)}'s answers are tucked away until you finish. No peeking.</p>`:''}
+<div class="card">${TASKS.map(([id,t])=>{const L=['All me','Mostly me','Even','Mostly '+pn(),'All '+pn()];return `<div class="task"><h3>${esc(t)}</h3>
+<div class="lbl">Right now</div>${seg('carry',id,S.carry[id],L)}
+<div class="lbl">How I'd want it</div>${seg('want',id,S.want[id],L)}</div>`}).join('')}</div>
+${navRow(TASKS.every(([id])=>S.carry[id]!=null&&S.want[id]!=null),TASKS.filter(([id])=>S.carry[id]==null||S.want[id]==null).length+' left')}
+</div>`,
+// 2 unseen
+()=>`<div class="step">
+<h2>What's hard to see from where you sit?</h2>
+<p class="lede">A lot of this work is designed (by all of us) to stay out of sight. Name a few things. Short is fine.</p>
+<div class="card two">
+ <div><h3>Three things I think ${esc(pn())} carries that I might not see</h3>${[0,1,2].map(i=>`<input type="text" data-list="seeThem" data-i="${i}" value="${esc(S.seeThem[i])}" aria-label="Thing ${i+1}" style="margin-top:8px">`).join('')}</div>
+ <div><h3>Three things I carry that I don't think ${esc(pn())} sees</h3>${[0,1,2].map(i=>`<input type="text" data-list="seeMe" data-i="${i}" value="${esc(S.seeMe[i])}" aria-label="Thing ${i+1}" style="margin-top:8px">`).join('')}</div>
+</div>
+${navRow(true,'')}
+</div>`,
+// 3 rest rule
+()=>`<div class="step">
+<h2>The rest rule</h2>
+<p class="lede">Same rule in both directions. If one of you can rest guilt-free while the other is working, so can the other one. Where do you actually land?</p>
+<div class="card">${REST.map(([id,t])=>`<div class="task"><h3>${esc(t)}</h3>${seg('rest',id,S.rest[id],AGREE)}</div>`).join('')}</div>
+${navRow(REST.every(([id])=>S.rest[id]!=null),REST.filter(([id])=>S.rest[id]==null).length+' left')}
+</div>`,
+// 4 talk
+()=>`<div class="step">
+<h2>Setting up the real conversation</h2>
+<div class="card"><h3>When would you actually hear each other?</h3>
+<div class="choice" style="margin-top:12px">${TIMES.map(([id,a,b])=>`<button type="button" class="opt" data-time="${id}" aria-pressed="${S.time===id}"><b>${esc(a)}</b><span>${esc(b)}</span></button>`).join('')}</div></div>
+<div class="card"><h3>How balanced does your household feel right now?</h3><p class="small mute">1 is "I am the whole system." 10 is "we are a real team."</p>
+<div class="seg ten" role="group">${Array.from({length:10},(_,i)=>`<button type="button" data-bal="${i+1}" aria-pressed="${S.bal===i+1}">${i+1}</button>`).join('')}</div></div>
+<div class="card"><label class="f" for="hear">One thing I want ${esc(pn())} to hear</label><textarea id="hear" data-f="hear" placeholder="Say it the way you'd want to hear it.">${esc(S.hear)}</textarea></div>
+${navRow(S.time&&S.bal,'Pick a time and a number','See my answers')}
+</div>`,
+// 5 results
+()=>results()
+];
+
+function navRow(ok,hint,label){return `<div class="nav"><button class="btn ghost" data-act="back">Back</button><div class="row">${ok?'':`<span class="small mute">${esc(hint)}</span>`}<button class="btn" data-act="next" ${ok?'':'disabled'}>${esc(label||'Next')}</button></div></div>`}
+
+function pair(){ // returns [A,B] when both present
+ if(first&&S.done)return [first,S];
+ if(other&&S.done)return [S,other];
+ return null;
+}
+function gapWord(g){return g===0?'Same page':g===1?'Close':g===2?'Different read':'Way off'}
+
+function results(){
+ const P=pair();
+ const [A,B]=P||[S,null];
+ const share=`<div class="card"><h3>Export</h3><p class="small mute">A clean PDF for each person. Bring it to the coffee.</p>
+ <div class="row">${P?`<button class="btn" data-pdf="0">PDF for ${esc(A.me)}</button><button class="btn" data-pdf="1">PDF for ${esc(B.me)}</button>`:`<button class="btn" data-pdf="0">Export my answers (PDF)</button>`}</div></div>`;
+ if(!P){
+  const shifts=TASKS.filter(([id])=>S.want[id]!==S.carry[id]).sort((a,b)=>Math.abs(S.want[b[0]]-S.carry[b[0]])-Math.abs(S.want[a[0]]-S.carry[a[0]]));
+  const mine=TASKS.filter(([id])=>S.carry[id]<0).length;
+  return `<div class="step"><h1>Here's what you're carrying, on paper.</h1>
+  <div class="card"><div class="two"><div><div class="big">${mine}<span class="mute" style="font-size:.45em"> of ${TASKS.length}</span></div><p class="mute">tasks sit mostly or all with you right now.</p></div>
+  <div><div class="big">${S.bal}<span class="mute" style="font-size:.45em"> / 10</span></div><p class="mute">how balanced it feels today.</p></div></div></div>
+  <div class="card"><h3>Where you want it to move</h3>${shifts.length?shifts.map(([id,t])=>`<div class="cmp"><div class="t"><b>${esc(t)}</b></div><div class="says">Now: ${esc(segLbl(S.carry[id],'me',S.partner))}. Want: ${esc(segLbl(S.want[id],'me',S.partner))}.</div></div>`).join(''):'<p class="mute">You marked every task the way you want it. Read: this list is in good shape, or you are being very generous.</p>'}</div>
+  ${promptCard()}
+  ${share}
+  <div class="card"><h3>Bring ${esc(S.partner)} in</h3>
+  <p class="small">Same device: hand it over and ${esc(S.partner)} answers without seeing yours.</p>
+  <div class="row" style="margin-bottom:18px"><button class="btn" data-act="handoff">Hand it to ${esc(S.partner)}</button></div>
+  <p class="small">Separate devices: send ${esc(S.partner)} this page, have them take it, then swap answer codes.</p>
+  <div class="row" style="margin-bottom:12px"><button class="btn ghost" data-act="copy">Copy my answer code</button></div>
+  <label class="f" for="code">Paste ${esc(S.partner)}'s answer code</label><textarea id="code" placeholder="KORI1..."></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="compare">Compare our answers</button></div></div>
+  <div class="nav"><button class="btn ghost" data-act="back">Back</button><button class="btn ghost" data-act="restart">Start over</button></div></div>`;
+ }
+ const rows=TASKS.map(([id,t])=>{const a=A.carry[id],b=-B.carry[id];return {id,t,a,b,g:Math.abs(a-b),wa:A.want[id],wb:-B.want[id]}});
+ const top=[...rows].sort((x,y)=>y.g-x.g).filter(r=>r.g>=2).slice(0,3);
+ const pos=v=>((v+2)/4*100).toFixed(1)+'%';
+ const track=(a,b)=>`<div class="track">${[0,1,2,3,4].map(i=>`<i style="left:${i*25}%"></i>`).join('')}${a===b?`<span class="pin" style="left:${pos(a)};background:linear-gradient(90deg,var(--p) 50%,var(--o) 50%)"></span>`:`<span class="pin" style="left:${pos(a)};background:var(--p)"></span><span class="pin" style="left:${pos(b)};background:var(--o)"></span>`}</div><div class="ends"><span>All ${esc(A.me)}</span><span>Even</span><span>All ${esc(B.me)}</span></div>`;
+ const same=rows.filter(r=>r.g===0).length;
+ return `<div class="step"><h1>Here's where you see it differently.</h1>
+ <p class="lede">${same} of ${TASKS.length} tasks, you agree on who carries it. Start the conversation with the others.</p>
+ <div class="legend"><span><span class="dot" style="background:var(--p)"></span>${esc(A.me)}'s read</span><span><span class="dot" style="background:var(--o)"></span>${esc(B.me)}'s read</span></div>
+ ${top.length?`<div class="card"><h3>Start here</h3><ul class="plain">${top.map(r=>`<li><b>${esc(r.t)}.</b> ${esc(A.me)} says ${esc(segLbl(r.a,A.me,B.me).toLowerCase())}; ${esc(B.me)} says ${esc(segLbl(r.b,A.me,B.me).toLowerCase())}.</li>`).join('')}</ul></div>`:''}
+ ${closeCard(rows)}
+ <div class="card"><h3>Who carries it right now</h3>${rows.map(r=>`<div class="cmp"><div class="t"><b>${esc(r.t)}</b><span class="tag ${r.g>=2?'hot':''}">${gapWord(r.g)}</span></div>${track(r.a,r.b)}
+ <div class="says">How each of you would want it: ${esc(A.me)}, ${esc(segLbl(r.wa,A.me,B.me).toLowerCase())}. ${esc(B.me)}, ${esc(segLbl(r.wb,A.me,B.me).toLowerCase())}.</div></div>`).join('')}</div>
+ <div class="card"><h3>What's hard to see</h3><div class="two">
+ ${[[A,B],[B,A]].map(([x,y])=>`<div><p class="small mute" style="margin-bottom:6px">${esc(x.me)} thinks ${esc(y.me)} carries, unseen:</p><ul class="plain">${list(x.seeThem)}</ul>
+ <p class="small mute" style="margin:12px 0 6px">${esc(y.me)} says ${esc(x.me)} doesn't see:</p><ul class="plain">${list(y.seeMe)}</ul></div>`).join('')}</div></div>
+ <div class="card"><h3>The rest rule</h3>${REST.map(([id,t])=>`<div class="cmp"><div class="t"><b>${esc(t)}</b><span class="tag ${Math.abs(A.rest[id]-B.rest[id])>=2?'hot':''}">${Math.abs(A.rest[id]-B.rest[id])>=2?'Talk about this':'Close'}</span></div><div class="says">${esc(A.me)}: ${AGREE[A.rest[id]-1]}. ${esc(B.me)}: ${AGREE[B.rest[id]-1]}.</div></div>`).join('')}</div>
+ <div class="card two"><div><h3>Balance today</h3><p><b>${esc(A.me)}</b> ${A.bal}/10 &nbsp; <b>${esc(B.me)}</b> ${B.bal}/10</p>
+ <h3>Best time to talk</h3><p>${esc(A.me)}: ${esc(tName(A.time))}<br>${esc(B.me)}: ${esc(tName(B.time))}</p></div>
+ <div><h3>What each of you wants heard</h3><p><b>${esc(A.me)}:</b> ${esc(A.hear||'(left blank)')}</p><p><b>${esc(B.me)}:</b> ${esc(B.hear||'(left blank)')}</p></div></div>
+ ${share}
+ <div class="nav"><button class="btn ghost" data-act="copy">Copy my answer code</button><button class="btn ghost" data-act="restart">Start over</button></div></div>`;
+}
+function closeCard(rows){const g=[...rows].filter(r=>r.g>=1).sort((x,y)=>y.g-x.g).slice(0,6);if(!g.length)return '';
+ return `<div class="card"><h3>Ways to close the gap</h3><p class="small mute">Pick one. Try it for two weeks. Then check in again.</p>${g.map(r=>{const c=CLOSE[r.id];return `<div class="idea"><b>${esc(r.t)}</b><p>${esc(c[0])}</p>${c[1]?`<p class="mute">${c[2]?`${esc(c[1].split('Kori')[0])}<a href="${KORI}">Kori</a>${esc(c[1].split('Kori').slice(1).join('Kori'))}`:esc(c[1])}</p>`:''}</div>`}).join('')}</div>${promptCard()}`}
+const list=a=>{const f=a.filter(x=>x&&x.trim());return f.length?f.map(x=>`<li>${esc(x)}</li>`).join(''):'<li class="mute">Nothing written</li>'};
+const tName=id=>(TIMES.find(t=>t[0]===id)||['','Not picked'])[1];
+
+function render(){prog();app.innerHTML=V[step]();save()}
+function go(n){step=Math.max(0,Math.min(5,n));if(step===5&&!S.done)S.done=new Date().toISOString();render();window.scrollTo({top:0,behavior:'instant'})}
+
+app.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.f){S[t.dataset.f]=t.value;save();if(step===0){const b=app.querySelector('[data-act=next]');b.disabled=!(S.me.trim()&&S.partner.trim()&&S.mode)}}
+ if(t.dataset.list){S[t.dataset.list][+t.dataset.i]=t.value;save()}
+});
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.seg){S[d.seg][d.id]=+d.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshNav();save();return}
+ if(d.mode){S.mode=d.mode;render();return}
+ if(d.time){S.time=d.time;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshNav();save();return}
+ if(d.bal){S.bal=+d.bal;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));refreshNav();save();return}
+ if(d.pdf!=null){exportPdf(+d.pdf);return}
+ const a=d.act;
+ if(a==='next')go(step+1);
+ if(a==='back')go(step-1);
+ if(a==='restart'){S=blank();first=null;other=null;go(0)}
+ if(a==='handoff'){first=S;S=Object.assign(blank(),{me:first.partner,partner:first.me,mode:'pair'});go(1)}
+ if(a==='copy')copyCode();
+ if(a==='copyprompt'){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(PROMPT).then(()=>toast('Prompt copied'),()=>toast('Select the text in the box to copy it'));else toast('Select the text in the box to copy it')}
+ if(a==='compare')loadCode(app.querySelector('#code').value);
+});
+function refreshNav(){const html=V[step]();const tmp=document.createElement('div');tmp.innerHTML=html;const n=tmp.querySelector('.nav'),o=app.querySelector('.nav');if(n&&o)o.replaceWith(n)}
+
+function encode(o){const s=JSON.stringify(o);return 'KORI1.'+btoa(unescape(encodeURIComponent(s)))}
+function copyCode(){const c=encode(S);
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(c).then(()=>toast('Code copied. Send it to '+(S.partner||'your partner')+'.'),()=>showCode(c))}else showCode(c)}
+function showCode(c){const ta=app.querySelector('#code');if(ta){ta.value=c;ta.select()}toast('Copy the code from the box')}
+function loadCode(raw){try{const s=raw.trim().replace(/^KORI1\./,'');const o=Object.assign(blank(),JSON.parse(decodeURIComponent(escape(atob(s)))));
+ if(!o.me||!o.carry||Object.keys(o.carry).length<TASKS.length)throw 0;
+ if(o.done===S.done&&o.me===S.me){toast('That is your own code');return}
+ o.done=o.done||'x';other=o;first=null;render();window.scrollTo({top:0})}catch(e){toast('That code did not read. Copy the whole thing and try again.')}}
+
+// ---------- PDF ----------
+async function exportPdf(which){
+ if(!window.jspdf){toast('The PDF tool did not load. Check your connection and refresh.');return}
+ const P=pair();const p=P?P[which]:S;const o=P?P[1-which]:null;
+ const doc=buildPdf(p,o);const fn=`Whos-carrying-what-${(p.me||'answers').replace(/[^A-Za-z0-9]+/g,'-')}.pdf`;
+ const dl=await dlP;
+ if(dl){try{await dl.save({filename:fn,data:doc.output('blob')});toast('PDF saved')}catch(err){if(err&&err.code==='declined')return;if(err&&(err.code==='host_unavailable'))toast('Open this page in a browser to save the PDF');else toast('Could not save the PDF here')}}
+ else{try{doc.save(fn)}catch(e){toast('Could not save the PDF here')}}
+}
+function buildPdf(p,o){
+ const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'pt',format:'letter'});
+ const W=612,H=792,M=54,CW=W-2*M;let y=0;
+ const INK=[27,23,36],MUTE=[104,97,115],LINE=[226,221,230],PUR=[110,42,135],ORA=[212,98,31],SOFT=[245,241,248];
+ const col=c=>d.setTextColor(...c);
+ const ensure=h=>{if(y+h>H-60){d.addPage();y=M}};
+ const T=s=>String(s==null?'':s).replace(/[^\x20-\x7E -ÿ]/g,'');
+ const para=(s,size=10.5,c=INK,style='normal',lh=1.4,x=M,w=CW)=>{d.setFont('helvetica',style);d.setFontSize(size);col(c);const L=d.splitTextToSize(T(s),w);ensure(L.length*size*lh);L.forEach(l=>{d.text(l,x,y+size);y+=size*lh})};
+ const sec=t=>{ensure(60);y+=18;d.setFont('helvetica','bold');d.setFontSize(15);col(INK);d.text(T(t),M,y+15);y+=24;d.setDrawColor(...PUR);d.setLineWidth(1.2);d.line(M,y,M+36,y);y+=12};
+ const date=new Date(p.done&&p.done!=='x'?p.done:Date.now()).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+ // header
+ d.setFillColor(...INK);d.rect(0,0,W,112,'F');
+ d.setFont('helvetica','bold');d.setFontSize(26);col([255,255,255]);d.text("Who's carrying what?",M,58);
+ d.setFont('helvetica','normal');d.setFontSize(11);col([205,198,214]);
+ d.text(T(`${p.me}'s answers  |  ${date}${o?'  |  side by side with '+o.me:''}`),M,82);
+ d.setFont('helvetica','bold');d.setFontSize(18);col([255,255,255]);d.text('kori',W-M,58,{align:'right'});
+ const ix=W-M-3.2;d.setDrawColor(201,143,224);d.setLineWidth(1.3);d.circle(ix,40,4.2,'S');d.setFillColor(201,143,224);d.circle(ix,40,1.9,'F');
+ y=136;
+ if(o){const rows=TASKS.map(([id,t])=>({t,a:p.carry[id],b:-o.carry[id]}));const same=rows.filter(r=>r.a===r.b).length;
+  para(`${p.me} and ${o.me} agree on who carries ${same} of ${TASKS.length} tasks. The rest are where the conversation starts.`,12,INK,'bold');
+  y+=8;d.setFont('helvetica','normal');d.setFontSize(10);col(MUTE);d.setFillColor(...PUR);d.circle(M+5,y,5,'F');d.text(T(p.me+"'s read"),M+16,y+3.5);
+  d.setFillColor(...ORA);d.circle(M+150,y,5,'F');d.text(T(o.me+"'s read"),M+161,y+3.5);y+=10;
+ }else{const mine=TASKS.filter(([id])=>p.carry[id]<0).length;para(`${mine} of ${TASKS.length} tasks sit mostly or all with ${p.me} right now. Balance today: ${p.bal}/10.`,12,INK,'bold')}
+ sec('Who carries it');
+ TASKS.forEach(([id,t])=>{const a=p.carry[id],w=p.want[id];ensure(o?60:42);
+  d.setFont('helvetica','bold');d.setFontSize(10.5);col(INK);const tl=d.splitTextToSize(T(t),o?CW-190:CW);d.text(tl,M,y+10);
+  d.setFont('helvetica','normal');d.setFontSize(9.5);col(MUTE);
+  const ly=y+10+tl.length*13;d.text(T(`Right now: ${segLbl(a,p.me,p.partner)}   |   I'd want: ${segLbl(w,p.me,p.partner)}`),M,ly);
+  if(o){const b=-o.carry[id],x0=W-M-160,x1=W-M,cy=y+12;d.setDrawColor(...LINE);d.setLineWidth(1.5);d.line(x0,cy,x1,cy);
+   for(let i=0;i<5;i++){d.setFillColor(255,255,255);d.circle(x0+i*40,cy,2.5,'FD')}
+   const px=v=>x0+(v+2)*40;d.setFillColor(...ORA);d.circle(px(b),cy,5.5,'F');d.setFillColor(...PUR);d.circle(px(a),cy,a===b?3.2:5.5,'F');
+   d.setFontSize(7.5);col(MUTE);d.text(T(p.me),x0,cy+16);d.text('Even',x0+80,cy+16,{align:'center'});d.text(T(o.me),x1,cy+16,{align:'right'});
+   const g=Math.abs(a-b);if(g>=2){d.setFontSize(8);col(ORA);d.setFont('helvetica','bold');d.text(gapWord(g),x1,cy-10,{align:'right'})}}
+  y=Math.max(ly,y+(o?34:0))+8;d.setDrawColor(...LINE);d.setLineWidth(.5);d.line(M,y,W-M,y);y+=8});
+ if(o){const rr=TASKS.map(([id,t])=>({id,t,g:Math.abs(p.carry[id]+o.carry[id])})).filter(r=>r.g>=1).sort((x,y)=>y.g-x.g).slice(0,6);
+  if(rr.length){sec('Ways to close the gap');rr.forEach(r=>{const c=CLOSE[r.id];ensure(46);para(r.t,10.5,INK,'bold');para(c[0],10);if(c[1])para(c[1].replace('the dinner prompt below','the dinner prompt on the quiz page')+(c[2]?'  getkori.app':''),10,MUTE);y+=6})}}
+ sec("What's hard to see");
+ const L2=(h,arr)=>{para(h,10,MUTE,'bold');const f=arr.filter(x=>x&&x.trim());(f.length?f:['Nothing written']).forEach(x=>para('-  '+x,10.5));y+=6};
+ L2(`${p.me} thinks ${p.partner} carries, unseen:`,p.seeThem);
+ L2(`${p.me} carries, and thinks ${p.partner} doesn't see:`,p.seeMe);
+ if(o){L2(`${o.me} thinks ${p.me} carries, unseen:`,o.seeThem);L2(`${o.me} carries, and thinks ${p.me} doesn't see:`,o.seeMe)}
+ sec('The rest rule');
+ REST.forEach(([id,t])=>{ensure(34);para(t,10.5,INK,'bold');para(o?`${p.me}: ${AGREE[p.rest[id]-1]}     ${o.me}: ${AGREE[o.rest[id]-1]}`:AGREE[p.rest[id]-1],9.5,MUTE);y+=5});
+ sec('The conversation');
+ para(`Best time for ${p.me}: ${tName(p.time)}`+(o?`.  For ${o.me}: ${tName(o.time)}`:''),10.5);
+ para(`Balance today: ${p.me} ${p.bal}/10`+(o?`,  ${o.me} ${o.bal}/10`:''),10.5);y+=4;
+ para(`What ${p.me} wants ${p.partner} to hear:`,10,MUTE,'bold');para(p.hear||'(left blank)',11);
+ if(o){y+=4;para(`What ${o.me} wants ${p.me} to hear:`,10,MUTE,'bold');para(o.hear||'(left blank)',11)}
+ // tips box
+ d.setFont('helvetica','normal');d.setFontSize(10);const tl=TIPS.map(t=>d.splitTextToSize(T(t),CW-28));const bh=tl.reduce((s,l)=>s+l.length*14+6,0)+40;
+ ensure(bh+24);y+=18;d.setFillColor(...SOFT);d.roundedRect(M,y,CW,bh,8,8,'F');d.setFillColor(...PUR);d.rect(M,y,3,bh,'F');
+ let ty=y+22;d.setFont('helvetica','bold');d.setFontSize(11.5);col(INK);d.text('Before you talk',M+16,ty);ty+=16;d.setFont('helvetica','normal');d.setFontSize(10);
+ tl.forEach(l=>{l.forEach(x=>{d.text(x,M+16,ty+4);ty+=14});ty+=6});y+=bh;
+ const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont('helvetica','normal');d.setFontSize(8.5);col(MUTE);d.text('Kori, the household mental load app  |  getkori.app',M,H-28);d.text(`${i} / ${n}`,W-M,H-28,{align:'right'})}
+ return d;
+}
+render();
+}
+</script>
+</body>
+</html>
