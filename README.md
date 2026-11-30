@@ -8,17 +8,15 @@ Quizzes, checklists, conversation guides, and prompts you can use today, with or
 
 | Resource | What it does | Open it |
 |---|---|---|
-| Who's carrying what? | A quiz you take on your own or with your partner, separately. It maps who carries the invisible work, shows where your answers do not line up, and gives each person a PDF of their answers. | [`quizzes/whos-carrying-what/`](quizzes/whos-carrying-what/) |
+| Who's carrying what? | A quiz you take on your own or with your partner, separately. It maps who carries the invisible work, shows where your answers do not line up, and gives each person a PDF of their answers. | [Take the quiz](https://kori-incorporated.github.io/Kori-Public-Resources/koris-expectation-gap-quiz.html) |
 
 More resources will be added over time.
 
 ## How to use a resource
 
-Each resource is a single HTML file. No install, no account, no sign-up.
+Click the link in the table. It opens in your browser. No install, no account, no sign-up.
 
-1. Open the resource's folder.
-2. Download the `.html` file.
-3. Open it in any web browser.
+Prefer to keep a copy? Each resource is a single HTML file. Download it from this repo and open it in any web browser.
 
 ## Your privacy
 
