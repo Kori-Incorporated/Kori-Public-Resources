@@ -9,6 +9,7 @@ Quizzes, checklists, conversation guides, and prompts you can use today, with or
 | Resource | What it does | Open it |
 |---|---|---|
 | Who's carrying what? | A quiz you take on your own or with your partner, separately. It maps who carries the invisible work, shows where your answers do not line up, and gives each person a PDF of their answers. | [Take the quiz](https://kori-incorporated.github.io/Kori-Public-Resources/koris-expectation-gap-quiz.html) |
+| Adopt a Mom: Stocking Edition rules | Official rules for Kori's December 2026 holiday stocking giveaway. | [Read the rules](https://kori-incorporated.github.io/Kori-Public-Resources/adopt-a-mom-giveaway-rules.html) |
 
 More resources will be added over time.
 
